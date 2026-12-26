@@ -1,0 +1,112 @@
+(footprint "SW_Tactile_XKB_TC-1102N_Horizontal"
+	(version 20260206)
+	(generator "pcbnew")
+	(generator_version "10.0")
+	(layer "F.Cu")
+	(descr "XKB TC-1102N-C-x-B, right-angle 6 x 6 mm button, axis 4.0 mm above the board, pins 2.4 mm behind the front face (C406150)")
+	(tags "tactile right angle")
+	(property "Reference" "REF**"
+		(at 0 -2 0)
+		(layer "F.SilkS")
+		(effects
+			(font
+				(size 1 1)
+				(thickness 0.15)
+			)
+		)
+		(uuid "e875fb8e-f20b-5357-843b-f48e3c001bb2")
+	)
+	(property "Value" "SW_Tactile_XKB_TC-1102N_Horizontal"
+		(at 0 2 0)
+		(layer "F.Fab")
+		(effects
+			(font
+				(size 1 1)
+				(thickness 0.15)
+			)
+		)
+		(uuid "21b7349d-a389-5faf-bc4d-56e6f0b01002")
+	)
+	(attr through_hole)
+	(pad "1" thru_hole circle
+		(at -2.25 0)
+		(size 1.9 1.9)
+		(drill 1.2)
+		(layers "*.Cu" "*.Mask")
+		(uuid "8e474704-42d8-5269-8fc5-e4bdf01d2570")
+	)
+	(pad "2" thru_hole circle
+		(at 2.25 0)
+		(size 1.9 1.9)
+		(drill 1.2)
+		(layers "*.Cu" "*.Mask")
+		(uuid "65f86139-2bb2-51b9-b5f4-ac55ce3acac2")
+	)
+	(pad "SH" thru_hole circle
+		(at -3.5 2.7)
+		(size 2.3 2.3)
+		(drill 1.5)
+		(layers "*.Cu" "*.Mask")
+		(uuid "a8bd5817-b0f4-5067-af0f-ee74462fe7f1")
+	)
+	(pad "SH" thru_hole circle
+		(at 3.5 2.7)
+		(size 2.3 2.3)
+		(drill 1.5)
+		(layers "*.Cu" "*.Mask")
+		(uuid "f70952e9-2c04-5f5a-a580-13d14efa5164")
+	)
+	(fp_rect
+		(start -3.7 -2.4)
+		(end 3.7 4)
+		(stroke
+			(width 0.1)
+			(type solid)
+		)
+		(fill no)
+		(layer "F.Fab")
+		(uuid "5f9e6739-8f31-5244-b513-01afcb4dcb25")
+	)
+	(fp_line
+		(start -3.82 -1.9)
+		(end -3.82 1.3)
+		(stroke
+			(width 0.15)
+			(type solid)
+		)
+		(layer "F.SilkS")
+		(uuid "45fe9cce-e093-5b6b-8e4f-5d57399f507d")
+	)
+	(fp_line
+		(start 3.82 -1.9)
+		(end 3.82 1.3)
+		(stroke
+			(width 0.15)
+			(type solid)
+		)
+		(layer "F.SilkS")
+		(uuid "d08c4346-cf19-5d12-84c7-bea9a7339a99")
+	)
+	(fp_line
+		(start -2.1 4.12)
+		(end 2.1 4.12)
+		(stroke
+			(width 0.15)
+			(type solid)
+		)
+		(layer "F.SilkS")
+		(uuid "90ba11a7-6039-53f5-8f8d-da787854097d")
+	)
+	(fp_rect
+		(start -4.95 -2.9)
+		(end 4.95 4.4)
+		(stroke
+			(width 0.05)
+			(type solid)
+		)
+		(fill no)
+		(layer "F.CrtYd")
+		(uuid "b8234461-239a-5151-8782-12e8f646b6e9")
+	)
+	(embedded_fonts no)
+)

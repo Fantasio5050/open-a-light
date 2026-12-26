@@ -1,0 +1,129 @@
+(footprint "CP_Radial_D10.0mm_L16.0mm_P5.00mm_Horizontal"
+	(version 20260206)
+	(generator "pcbnew")
+	(generator_version "10.0")
+	(layer "F.Cu")
+	(descr "Radial capacitor 10 x 16 mm laid flat, 5 mm pitch (C106707)")
+	(property "Reference" "REF**"
+		(at 0 -2 0)
+		(layer "F.SilkS")
+		(effects
+			(font
+				(size 1 1)
+				(thickness 0.15)
+			)
+		)
+		(uuid "7798e645-ce1b-58c5-a6c8-79ede27f89db")
+	)
+	(property "Value" "CP_Radial_D10.0mm_L16.0mm_P5.00mm_Horizontal"
+		(at 0 2 0)
+		(layer "F.Fab")
+		(effects
+			(font
+				(size 1 1)
+				(thickness 0.15)
+			)
+		)
+		(uuid "7ff9d4ed-7932-568d-bd54-503593e0e4e4")
+	)
+	(attr through_hole)
+	(pad "1" thru_hole rect
+		(at 0 0)
+		(size 2 2)
+		(drill 1)
+		(layers "*.Cu" "*.Mask")
+		(uuid "cb11149d-80e8-5cab-b747-d6fce0153fed")
+	)
+	(pad "2" thru_hole circle
+		(at 5 0)
+		(size 2 2)
+		(drill 1)
+		(layers "*.Cu" "*.Mask")
+		(uuid "6715538a-2255-5234-9dcb-e69addde3edf")
+	)
+	(fp_rect
+		(start -2.75 -20.5)
+		(end 7.75 -2.5)
+		(stroke
+			(width 0.1)
+			(type solid)
+		)
+		(fill no)
+		(layer "F.Fab")
+		(uuid "dde17c10-63d9-5fbb-ba1d-f5b2f5f74b14")
+	)
+	(fp_rect
+		(start -2.87 -20.62)
+		(end 7.87 -2.38)
+		(stroke
+			(width 0.15)
+			(type solid)
+		)
+		(fill no)
+		(layer "F.SilkS")
+		(uuid "6b12c2fe-a288-59a4-a851-6c34902386e7")
+	)
+	(fp_line
+		(start 0 -2.38)
+		(end 0 -1.25)
+		(stroke
+			(width 0.15)
+			(type solid)
+		)
+		(layer "F.SilkS")
+		(uuid "61763563-3310-56c8-ab4a-ee3b7b4c9107")
+	)
+	(fp_line
+		(start 5 -2.38)
+		(end 5 -1.25)
+		(stroke
+			(width 0.15)
+			(type solid)
+		)
+		(layer "F.SilkS")
+		(uuid "7133429d-f436-51c1-886e-34325c956efd")
+	)
+	(fp_line
+		(start -2.6 -0.7)
+		(end -1.6 -0.7)
+		(stroke
+			(width 0.2)
+			(type solid)
+		)
+		(layer "F.SilkS")
+		(uuid "5855452e-9ad4-5ae8-bd28-6179a2be6f31")
+	)
+	(fp_line
+		(start -2.1 -1.2)
+		(end -2.1 -0.2)
+		(stroke
+			(width 0.2)
+			(type solid)
+		)
+		(layer "F.SilkS")
+		(uuid "b28f7a5c-b56a-51e0-bd61-44a17a7d1415")
+	)
+	(fp_rect
+		(start -3 -20.75)
+		(end 8 1.25)
+		(stroke
+			(width 0.05)
+			(type solid)
+		)
+		(fill no)
+		(layer "F.CrtYd")
+		(uuid "3f19735c-0429-5187-b81a-7d35b0197323")
+	)
+	(model "${KICAD10_3DMODEL_DIR}/Capacitor_THT.3dshapes/CP_Radial_D10.0mm_P5.00mm.step"
+		(offset
+			(xyz 0 2.5 5.2)
+		)
+		(scale
+			(xyz 1 1 1)
+		)
+		(rotate
+			(xyz 90 0 0)
+		)
+	)
+	(embedded_fonts no)
+)

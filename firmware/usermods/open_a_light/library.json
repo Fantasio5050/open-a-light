@@ -1,0 +1,5 @@
+{
+  "name": "open_a_light",
+  "build": { "libArchive": false },
+  "dependencies": {}
+}
