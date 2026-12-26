@@ -27,7 +27,7 @@ ESP32-S3 controller for a 5 V SK6812 RGBW LED strip behind a TV, running [WLED](
 | [`docs/images/`](docs/images) | Schematic sheets, copper layers and reference designators as PNG |
 | [`hardware/`](hardware) | KiCad 10 project |
 | [`fabrication/`](fabrication) | Gerbers, drill files and BOM |
-| [`firmware/`](firmware) | WLED 16.0.1 usermod and build settings. Comments and on-screen texts are still in French |
+| [`firmware/`](firmware) | WLED 16.0.1 usermod and build settings |
 
 ERC and DRC (KiCad 10.0.9): 0 errors, 0 unconnected, 0 schematic parity issues, 2 warnings for silkscreen clipped at the board edge.
 

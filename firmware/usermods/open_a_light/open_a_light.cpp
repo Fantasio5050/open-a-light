@@ -1,170 +1,170 @@
-// Module WLED de l'Open A-Light Rev-B candidate. Il possède seul GPIO7 (LED_EN, marche de l'eFuse du ruban).
-// Toute la décision est dans porte_securite.h ; ce fichier ne fait que lire et écrire les broches.
+// WLED usermod for Open A-Light Rev-B. It is the only owner of GPIO7 (LED_EN, enables the strip eFuse).
+// Every decision is made in safety_gate.h; this file only reads and writes the pins.
 #include "wled.h"
 #include <nvs.h>
-#include "voyant.h"
+#include "status_led.h"
 
-// Une chute plus courte qu'un tour de boucle resterait invisible à la seule lecture des niveaux : ces interruptions la notent.
-// Elles ne coupent rien, la coupure est matérielle et mémorisée par U106.
-static std::atomic<uint32_t> fronts{0};
-static void IRAM_ATTR tombe(void *front) { fronts.fetch_or((uint32_t)(uintptr_t)front); }
+// A fall shorter than one loop would stay invisible if only the levels were read: these interrupts record it.
+// They do not cut anything. The trip is done in hardware and latched by U106.
+static std::atomic<uint32_t> edges{0};
+static void IRAM_ATTR onFall(void *edge) { edges.fetch_or((uint32_t)(uintptr_t)edge); }
 
 class OpenALightUsermod : public Usermod {
  public:
-  // Vérifié contre le schéma par hardware/tools/check_values.py
-  static constexpr uint8_t SONDE_CARTE = 4, SONDE_RUBAN = 5, BOUTON = 6, LED_EN = 7, LED_IMON = 8, VIN_OK = 9, OV = 10, AUX = 17, FLT = 18, THERM_OK = 21;
-  static constexpr uint8_t VOYANT_ROUGE = 11, VOYANT_VERT = 12;   // allumé à 0 : éteint tant que les broches sont libres
+  // Must match the schematic
+  static constexpr uint8_t BOARD_PROBE = 4, STRIP_PROBE = 5, BUTTON = 6, LED_EN = 7, LED_IMON = 8, VIN_OK = 9, OV = 10, AUX = 17, FLT = 18, THERM_OK = 21;
+  static constexpr uint8_t STATUS_RED = 11, STATUS_GREEN = 12;   // on when low: off as long as the pins are free
 
   void setup() override {
-    turnOnAtBoot = false;                                   // premier démarrage : readFromConfig n'est pas encore appelé
-    prendre();
-    // Historique pour le diagnostic : il n'autorise jamais rien et n'interdit rien
+    turnOnAtBoot = false;                                   // first boot: readFromConfig has not been called yet
+    claimPins();
+    // History for diagnosis: it never allows or forbids anything
     if (nvs_open("openalight", NVS_READWRITE, &nvs_) != ESP_OK) nvs_ = 0;
-    else if (nvs_get_u8(nvs_, "dernier", &dernier_) != ESP_OK) dernier_ = 0;
-    // Le ruban vaut 129 mV à 50 °C : en 11 dB, les +/-50 mV de l'ADC feraient accepter un ruban à 70 °C (calculs/sondes.py)
-    analogSetPinAttenuation(SONDE_RUBAN, ADC_0db);          // 0 à 850 mV, +/-5 mV
+    else if (nvs_get_u8(nvs_, "last", &last_) != ESP_OK) last_ = 0;
+    // The strip probe reads 129 mV at 50 °C: at 11 dB, the ADC's +/-50 mV would accept a strip at 70 °C
+    analogSetPinAttenuation(STRIP_PROBE, ADC_0db);          // 0 to 850 mV, +/-5 mV
     analogSetPinAttenuation(LED_IMON, ADC_0db);
-    analogSetPinAttenuation(SONDE_CARTE, ADC_2_5db);        // 0 à 1100 mV, +/-6 mV
-    lireSondes();
-    static const struct { uint8_t broche; uint32_t front; } SURVEILLES[] = {{AUX, oal::F_AUX}, {VIN_OK, oal::F_VIN}, {FLT, oal::F_FLT}, {OV, oal::F_OV}, {THERM_OK, oal::F_THERM}};
-    for (const auto &x : SURVEILLES) attachInterruptArg(digitalPinToInterrupt(x.broche), tombe, (void *)(uintptr_t)x.front, FALLING);
-    initialise_ = true;
+    analogSetPinAttenuation(BOARD_PROBE, ADC_2_5db);        // 0 to 1100 mV, +/-6 mV
+    readProbes();
+    static const struct { uint8_t pin; uint32_t edge; } WATCHED[] = {{AUX, oal::F_AUX}, {VIN_OK, oal::F_VIN}, {FLT, oal::F_FLT}, {OV, oal::F_OV}, {THERM_OK, oal::F_THERM}};
+    for (const auto &x : WATCHED) attachInterruptArg(digitalPinToInterrupt(x.pin), onFall, (void *)(uintptr_t)x.edge, FALLING);
+    initialised_ = true;
   }
 
-  // Appelé pendant la lecture de la configuration, avant l'ouverture des sorties de WLED.
+  // Called while the configuration is read, before WLED opens its outputs.
   bool readFromConfig(JsonObject &) override {
-    turnOnAtBoot = false;                                   // démarrage éteint, quel que soit le réglage enregistré
-    prendre();
+    turnOnAtBoot = false;                                   // always boot with the strip off, whatever the saved setting
+    claimPins();
     return true;
   }
 
   void loop() override {
-    if (!initialise_) return;
+    if (!initialised_) return;
     const uint32_t ms = millis();
-    if (ms - tSondes_ >= 50) { tSondes_ = ms; lireSondes(); }
+    if (ms - tProbes_ >= 50) { tProbes_ = ms; readProbes(); }
 
-    oal::Entrees e;
+    oal::Inputs e;
     e.ms = ms;
-    broches_ = prendre();
-    e.reglage = broches_ && limiter();
-    e.fronts = fronts.exchange(0);                          // avant les niveaux : une chute entre les deux est vue deux fois plutôt qu'aucune
+    pinsOk_ = claimPins();
+    e.configOk = pinsOk_ && enforceLimit();
+    e.edges = edges.exchange(0);                            // before the levels: a fall in between is seen twice rather than never
     e.therm = digitalRead(THERM_OK);
     e.flt = digitalRead(FLT);
     e.ov = digitalRead(OV);
     e.vin = digitalRead(VIN_OK);
     e.aux = digitalRead(AUX);
-    e.bouton = !digitalRead(BOUTON);                        // 0 = enfoncé, à travers R306
-    e.ruban = ruban_;
-    e.carte = carte_;
-    e.veut = !offMode;
+    e.button = !digitalRead(BUTTON);                        // 0 = pressed, through R306
+    e.strip = strip_;
+    e.board = board_;
+    e.wanted = !offMode;
 
-    const bool avant = porte_.armee();
-    const bool marche = porte_.maj(e);
-    digitalWrite(LED_EN, marche);
-    // Le front de GPIO7 arme U106. Un défaut arrivé pendant le calcul serait effacé par ce front : on le relit après l'écriture
-    if (marche && !marche_ && (fronts.load() & oal::F_GRAVES)) digitalWrite(LED_EN, LOW);
+    const bool wasArmed = gate_.armed();
+    const bool on = gate_.update(e);
+    digitalWrite(LED_EN, on);
+    // The GPIO7 edge sets U106. A fault that arrived during the calculation would be wiped by that edge, so it is read again after the write
+    if (on && !on_ && (edges.load() & oal::F_SERIOUS)) digitalWrite(LED_EN, LOW);
 
-    if (porte_.armee() && !avant && !bri) { toggleOnOff(); stateUpdated(CALL_MODE_BUTTON); }    // l'appui qui autorise allume aussi WLED
-    if (marche && e.aux && !alimente_) strip.trigger();     // le ruban vient d'être alimenté : renvoyer l'image
-    marche_ = marche;
-    alimente_ = marche && e.aux;
-    montrer(oal::voyant(porte_, !e.reglage, apActive, WLED_CONNECTED, ms));
-    const uint8_t c = (uint8_t)porte_.cause();
-    if (oal::estDefaut(porte_.cause()) && c != dernier_) {  // GPIO7 est déjà à 0 : l'écriture peut bloquer quelques dizaines de ms
-      dernier_ = c;
-      if (nvs_ && nvs_set_u8(nvs_, "dernier", c) == ESP_OK) nvs_commit(nvs_);
+    if (gate_.armed() && !wasArmed && !bri) { toggleOnOff(); stateUpdated(CALL_MODE_BUTTON); }    // the press that allows the strip also turns WLED on
+    if (on && e.aux && !powered_) strip.trigger();          // the strip has just been powered: send the frame again
+    on_ = on;
+    powered_ = on && e.aux;
+    show(oal::statusLed(gate_, !e.configOk, apActive, WLED_CONNECTED, ms));
+    const uint8_t c = (uint8_t)gate_.cause();
+    if (oal::isFault(gate_.cause()) && c != last_) {        // GPIO7 is already at 0: the flash write may block for a few tens of ms
+      last_ = c;
+      if (nvs_ && nvs_set_u8(nvs_, "last", c) == ESP_OK) nvs_commit(nvs_);
     }
   }
 
-  // Verrouillé : le bouton sert à autoriser, WLED ne le voit pas. L'autorisation vient au relâchement : WLED n'a rien à rejouer.
+  // Locked: the button is used to allow the strip and WLED does not see it. Permission comes on release, so WLED has nothing to replay.
   bool handleButton(uint8_t b) override {
-    return b < buttons.size() && buttons[b].pin == BOUTON && !porte_.armee();
+    return b < buttons.size() && buttons[b].pin == BUTTON && !gate_.armed();
   }
 
   void addToJsonInfo(JsonObject &root) override {
     JsonObject u = root["u"];
     if (u.isNull()) u = root.createNestedObject("u");
-    JsonArray l = u.createNestedArray(F("Ruban"));
-    if (!broches_) l.add(F("ERREUR : une broche de la carte (GPIO4 à 10, 17, 18, 21) est prise par un autre réglage"));
-    else if (!limiter()) l.add(F("ERREUR : limite de courant coupée dans les réglages des LED (mA par LED à 0)"));
-    else if (porte_.armee()) l.add(F("autorisé"));
+    JsonArray l = u.createNestedArray(F("Strip"));
+    if (!pinsOk_) l.add(F("ERROR: a board pin (GPIO4 to 10, 17, 18, 21) is used by another setting"));
+    else if (!enforceLimit()) l.add(F("ERROR: current limit disabled in the LED settings (mA per LED set to 0)"));
+    else if (gate_.armed()) l.add(F("allowed"));
     else {
-      String t = String(F("coupé (")) + oal::texte(porte_.cause());
-      t += porte_.prete() ? F(") : tenir le bouton 2 secondes, puis relâcher") : F(") : attendre");
+      String t = String(F("off (")) + oal::text(gate_.cause());
+      t += gate_.ready() ? F("): hold the button for 2 seconds, then release") : F("): wait");
       l.add(t);
     }
-    if (dernier_) u.createNestedArray(F("Dernier défaut enregistré")).add(oal::texte((oal::Cause)dernier_));
-    mesure(u, F("Sonde du ruban"), ruban_, F(" °C"));
-    mesure(u, F("Sonde de la carte"), carte_, F(" °C"));
-    mesure(u, F("Courant du ruban"), courant_, F(" A"));
+    if (last_) u.createNestedArray(F("Last recorded fault")).add(oal::text((oal::Cause)last_));
+    addReading(u, F("Strip probe"), strip_, F(" °C"));
+    addReading(u, F("Board probe"), board_, F(" °C"));
+    addReading(u, F("Strip current"), current_, F(" A"));
   }
 
  private:
-  static void mesure(JsonObject &u, const __FlashStringHelper *nom, float v, const __FlashStringHelper *unite) {
-    JsonArray a = u.createNestedArray(nom);
-    if (isnan(v)) { a.add(F("invraisemblable")); return; }
+  static void addReading(JsonObject &u, const __FlashStringHelper *name, float v, const __FlashStringHelper *unit) {
+    JsonArray a = u.createNestedArray(name);
+    if (isnan(v)) { a.add(F("implausible")); return; }
     a.add(roundf(v * 10) / 10);
-    a.add(unite);
+    a.add(unit);
   }
 
-  // Vrai si TOUTES les broches de sécurité étaient déjà à nous, et le bouton à WLED. Une seule prise par un autre réglage, même un instant : pas de ruban.
-  // Une sortie LED réglée sur GPIO6 imiterait un appui ; une sortie sur GPIO18 masquerait un défaut.
-  bool prendre() {
+  // True if ALL safety pins already belonged to us, and the button to WLED. If another setting takes even one of them, even briefly: no strip.
+  // An LED output set on GPIO6 would imitate a press; an output on GPIO18 would hide a fault.
+  bool claimPins() {
     if (rlyPin == LED_EN) { PinManager::deallocatePin(LED_EN, PinOwner::Relay); rlyPin = -1; }
-    bool tout = PinManager::isPinAllocated(BOUTON, PinOwner::Button);
-    for (uint8_t p : {LED_EN, SONDE_CARTE, SONDE_RUBAN, LED_IMON, VIN_OK, OV, AUX, FLT, THERM_OK}) {
-      if (PinManager::isPinAllocated(p, MOI)) continue;
-      tout = false;
-      if (!PinManager::allocatePin(p, p == LED_EN, MOI)) continue;
+    bool all = PinManager::isPinAllocated(BUTTON, PinOwner::Button);
+    for (uint8_t p : {LED_EN, BOARD_PROBE, STRIP_PROBE, LED_IMON, VIN_OK, OV, AUX, FLT, THERM_OK}) {
+      if (PinManager::isPinAllocated(p, OWNER)) continue;
+      all = false;
+      if (!PinManager::allocatePin(p, p == LED_EN, OWNER)) continue;
       if (p == LED_EN) digitalWrite(p, LOW);
       if (p == LED_EN || p >= VIN_OK) pinMode(p, p == LED_EN ? OUTPUT : INPUT);
     }
-    return tout;
+    return all;
   }
 
-  // Le voyant ne compte pas dans prendre() : une de ses broches prise par un autre réglage ne doit ni couper le ruban, ni être pilotée par nous.
-  static void montrer(oal::Couleur c) {
-    for (uint8_t p : {VOYANT_ROUGE, VOYANT_VERT}) {
-      if (!PinManager::isPinAllocated(p, MOI)) {
-        if (!PinManager::allocatePin(p, true, MOI)) continue;
+  // The status LED does not count in claimPins(): if another setting takes one of its pins, the strip must not be cut and we must not drive that pin.
+  static void show(oal::LedColor c) {
+    for (uint8_t p : {STATUS_RED, STATUS_GREEN}) {
+      if (!PinManager::isPinAllocated(p, OWNER)) {
+        if (!PinManager::allocatePin(p, true, OWNER)) continue;
         digitalWrite(p, HIGH);
         pinMode(p, OUTPUT);
       }
-      digitalWrite(p, !(c & (p == VOYANT_ROUGE ? oal::ROUGE : oal::VERT)));
+      digitalWrite(p, !(c & (p == STATUS_RED ? oal::LED_RED : oal::LED_GREEN)));
     }
   }
 
-  // La limite de WLED est une ESTIMATION, pas une protection : U101 limite à 3,92 A au moins, 4,89 A au plus.
-  // 0 la désactiverait ; un réglage enregistré avant une baisse ne doit pas survivre. Appelé avant chaque image de la même boucle.
-  static bool limiter() {
+  // The WLED limit is an ESTIMATE, not a protection: U101 limits at 3.92 A at least, 4.89 A at most.
+  // 0 would disable it, and a setting saved before the limit was lowered must not survive. Called before every frame of the same loop.
+  static bool enforceLimit() {
     const uint16_t max = BusManager::ablMilliampsMax();
     if (max == 0 || max > ABL_MILLIAMPS_DEFAULT) { BusManager::setMilliampsMax(ABL_MILLIAMPS_DEFAULT); BusManager::initializeABL(); }
     for (size_t i = 0; i < BusManager::getNumBusses(); i++) {
       const Bus *b = BusManager::getBus(i);
-      if (b && b->isDigital() && b->getLEDCurrent() == 0) return false;    // WLED ne compte pas cette sortie
+      if (b && b->isDigital() && b->getLEDCurrent() == 0) return false;    // WLED does not count this output
     }
     return true;
   }
 
-  static float millivolts(uint8_t p) {                      // étalonnage eFuse de l'ESP32-S3 compris
-    uint32_t somme = 0;
-    for (uint8_t i = 0; i < 8; i++) somme += analogReadMilliVolts(p);
-    return somme / 8.f;
+  static float millivolts(uint8_t p) {                      // includes the ESP32-S3 eFuse calibration
+    uint32_t sum = 0;
+    for (uint8_t i = 0; i < 8; i++) sum += analogReadMilliVolts(p);
+    return sum / 8.f;
   }
-  void lireSondes() {
-    ruban_ = oal::tempRuban(millivolts(SONDE_RUBAN) * 1e-3f);
-    carte_ = oal::tempCarte(millivolts(SONDE_CARTE) * 1e-3f);
-    courant_ = millivolts(LED_IMON) / 136.5f;                // 182 uA/A x 750 ohm, typique ; à étalonner
+  void readProbes() {
+    strip_ = oal::tempStrip(millivolts(STRIP_PROBE) * 1e-3f);
+    board_ = oal::tempBoard(millivolts(BOARD_PROBE) * 1e-3f);
+    current_ = millivolts(LED_IMON) / 136.5f;                // 182 uA/A x 750 ohm, typical; to be calibrated
   }
 
-  static constexpr PinOwner MOI = static_cast<PinOwner>(0x7E);      // à nous seuls : UM_Unspecified est partagé entre modules
+  static constexpr PinOwner OWNER = static_cast<PinOwner>(0x7E);    // ours alone: UM_Unspecified is shared between usermods
 
-  oal::Porte porte_;
+  oal::Gate gate_;
   nvs_handle_t nvs_ = 0;
-  uint8_t dernier_ = 0;                                     // dernier défaut connu, pour l'affichage seul
-  bool initialise_ = false, broches_ = false, marche_ = false, alimente_ = false;
-  uint32_t tSondes_ = 0;
-  float ruban_ = NAN, carte_ = NAN, courant_ = 0;
+  uint8_t last_ = 0;                                        // last known fault, for display only
+  bool initialised_ = false, pinsOk_ = false, on_ = false, powered_ = false;
+  uint32_t tProbes_ = 0;
+  float strip_ = NAN, board_ = NAN, current_ = 0;
 };
 
 static OpenALightUsermod open_a_light;

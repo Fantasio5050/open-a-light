@@ -1195,7 +1195,7 @@
 				(justify left bottom)
 			)
 		)
-		(property "Sheetfile" "alimentation.kicad_sch"
+		(property "Sheetfile" "power-input.kicad_sch"
 			(at 33.02 74.2446 0)
 			(show_name no)
 			(do_not_autoplace no)
@@ -1351,7 +1351,7 @@
 				(justify left bottom)
 			)
 		)
-		(property "Sheetfile" "logique-usb.kicad_sch"
+		(property "Sheetfile" "logic-usb.kicad_sch"
 			(at 33.02 97.1046 0)
 			(show_name no)
 			(do_not_autoplace no)
@@ -1417,7 +1417,7 @@
 				(justify left bottom)
 			)
 		)
-		(property "Sheetfile" "securite-thermique.kicad_sch"
+		(property "Sheetfile" "thermal-safety.kicad_sch"
 			(at 33.02 132.6646 0)
 			(show_name no)
 			(do_not_autoplace no)
@@ -1699,7 +1699,7 @@
 				(justify left bottom)
 			)
 		)
-		(property "Sheetfile" "sorties-ruban.kicad_sch"
+		(property "Sheetfile" "strip-outputs.kicad_sch"
 			(at 228.6 61.5446 0)
 			(show_name no)
 			(do_not_autoplace no)
